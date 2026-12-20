@@ -1,0 +1,3 @@
+spring:
+  application.name: clinic-service
+  config.import: configserver:${CONFIG_URL:http://localhost:8888}

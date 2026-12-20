@@ -1,0 +1,97 @@
+services:
+  sahels-db:
+    image: postgres:16-alpine
+    mem_limit: 116m
+    restart: on-failure
+    environment:
+      POSTGRES_USER: sahels
+      POSTGRES_PASSWORD: sahels
+      POSTGRES_DB: clinicdb
+    command: >
+      postgres
+      -c shared_buffers=16MB
+      -c max_connections=25
+      -c work_mem=1MB
+      -c maintenance_work_mem=8MB
+      -c effective_cache_size=32MB
+    volumes:
+      - sahels-db-data:/var/lib/postgresql/data
+      - ./init-dbs.sql:/docker-entrypoint-initdb.d/init-dbs.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sahels -d clinicdb && pg_isready -U sahels -d appointmentdb"]
+      interval: 5s
+      start_period: 15s
+      retries: 20
+
+  config-server:
+    build: {context: ., args: {MODULE: config-server}}
+    mem_limit: 116m
+    restart: on-failure
+    ports: ["8888:8888"]
+    environment:
+      JAVA_OPTS: "-Xms24m -Xmx48m -XX:MaxMetaspaceSize=56m -XX:ReservedCodeCacheSize=24m -XX:MaxDirectMemorySize=12m -Xss256k -XX:+UseSerialGC -XX:TieredStopAtLevel=1"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8888/api-gateway/default"]
+      interval: 5s
+      start_period: 20s
+      retries: 30
+
+  discovery-server:
+    build: {context: ., args: {MODULE: discovery-server}}
+    mem_limit: 184m
+    restart: on-failure
+    ports: ["8761:8761"]
+    environment:
+      CONFIG_URL: "http://config-server:8888"
+      EUREKA_URL: "http://discovery-server:8761/eureka"
+      JAVA_OPTS: "-Xms24m -Xmx64m -XX:MaxMetaspaceSize=96m -XX:ReservedCodeCacheSize=24m -XX:MaxDirectMemorySize=16m -Xss256k -XX:+UseSerialGC -XX:TieredStopAtLevel=1"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8761/"]
+      interval: 5s
+      start_period: 35s
+      retries: 30
+    depends_on:
+      config-server: {condition: service_healthy}
+
+  clinic-service:
+    build: {context: ., args: {MODULE: clinic-service}}
+    mem_limit: 210m
+    restart: on-failure
+    environment:
+      CONFIG_URL: "http://config-server:8888"
+      EUREKA_URL: "http://discovery-server:8761/eureka"
+      DB_HOST: sahels-db
+      JAVA_OPTS: "-Xms24m -Xmx64m -XX:MaxMetaspaceSize=110m -XX:ReservedCodeCacheSize=16m -XX:MaxDirectMemorySize=12m -Xss256k -XX:+UseSerialGC -XX:TieredStopAtLevel=1"
+    depends_on:
+      discovery-server: {condition: service_healthy}
+      sahels-db: {condition: service_healthy}
+
+  appointment-service:
+    build: {context: ., args: {MODULE: appointment-service}}
+    mem_limit: 210m
+    restart: on-failure
+    environment:
+      CONFIG_URL: "http://config-server:8888"
+      EUREKA_URL: "http://discovery-server:8761/eureka"
+      DB_HOST: sahels-db
+      JAVA_OPTS: "-Xms24m -Xmx64m -XX:MaxMetaspaceSize=110m -XX:ReservedCodeCacheSize=16m -XX:MaxDirectMemorySize=12m -Xss256k -XX:+UseSerialGC -XX:TieredStopAtLevel=1"
+    depends_on:
+      discovery-server: {condition: service_healthy}
+      sahels-db: {condition: service_healthy}
+
+  api-gateway:
+    build: {context: ., args: {MODULE: api-gateway}}
+    mem_limit: 164m
+    restart: on-failure
+    ports: ["8080:8080"]
+    environment:
+      CONFIG_URL: "http://config-server:8888"
+      EUREKA_URL: "http://discovery-server:8761/eureka"
+      JWT_SECRET: "${JWT_SECRET:-sahels-local-dev-jwt-secret-change-me-2026}"
+      RATE_LIMIT_PER_MIN: "${RATE_LIMIT_PER_MIN:-200}"
+      JAVA_OPTS: "-Xms24m -Xmx56m -XX:MaxMetaspaceSize=88m -XX:ReservedCodeCacheSize=24m -XX:MaxDirectMemorySize=24m -Xss256k -XX:+UseSerialGC -XX:TieredStopAtLevel=1"
+    depends_on:
+      discovery-server: {condition: service_healthy}
+
+volumes:
+  sahels-db-data: {}

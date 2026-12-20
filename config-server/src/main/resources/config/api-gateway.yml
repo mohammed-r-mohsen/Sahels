@@ -1,0 +1,8 @@
+server.port: 8080
+spring.cloud.gateway.server.webflux.routes:
+  - id: clinics
+    uri: lb://clinic-service
+    predicates: ["Path=/api/clinics/**"]
+  - id: appointments
+    uri: lb://appointment-service
+    predicates: ["Path=/api/appointments/**"]

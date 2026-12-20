@@ -1,0 +1,3 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0"><modelVersion>4.0.0</modelVersion><parent><groupId>ps.iug.sahels</groupId><artifactId>sahels</artifactId><version>1.0</version></parent><artifactId>discovery-server</artifactId><dependencies>
+<dependency><groupId>org.springframework.cloud</groupId><artifactId>spring-cloud-starter-netflix-eureka-server</artifactId></dependency>
+</dependencies></project>

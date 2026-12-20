@@ -1,0 +1,13 @@
+server.port: 8081
+spring:
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:5432/clinicdb
+    username: sahels_clinic
+    password: ${DB_PASSWORD:sahels}
+    hikari:
+      maximum-pool-size: 3
+      minimum-idle: 1
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: update
